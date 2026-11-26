@@ -211,6 +211,16 @@ Live, **2026-11-26**, free by construction only (build ledger:
 - **Spend: $0 and 0 Magicube.** No generation ran; `live/check.ts --paid` was
   deliberately not used.
 
+Real-pi pass, **2026-11-26**, clean `HOME`, free (no funded key):
+
+- `pi -e index.ts --list-models` with `MODELSCOPE_API_KEY` set → provider
+  `modelscope` lists **38/38** catalog ids (4 Qwen3.5 ids on Responses,
+  thinking shown for the measured families only).
+- `pi -e index.ts --model modelscope/deepseek-ai/DeepSeek-V4-Pro-0813 -p "hi"`
+  with a garbage key → exit 1 and the rewritten 401 sentence on stderr, so the
+  `message_end` path reaches the user in print mode. Reused request:
+  `request_id 00000000-0000-4000-8000-000000000021`.
+
 Reused from the earlier research lane (same date, same raw evidence), not
 re-spent: key×model matrix (4 of 35 keys generate), entitlement sweep,
 thinking reject/behaviour probes, surface matrix, streaming wire shape, error
