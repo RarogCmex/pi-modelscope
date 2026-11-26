@@ -1,0 +1,48 @@
+{
+  "name": "@rarogcmex/pi-modelscope",
+  "version": "0.1.0",
+  "description": "ModelScope API-Inference provider for pi — the live 38-id chat catalog, Magicube-credit pricing published as zero + priceNote, family-dependent thinking control (Qwen enable_thinking toggle, DeepSeek/GLM reasoning_effort), a mixed chat/responses surface map and a narrow auth/quota error layer.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RarogCmex/pi-modelscope.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RarogCmex/pi-modelscope/issues"
+  },
+  "homepage": "https://github.com/RarogCmex/pi-modelscope#readme",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "modelscope",
+    "api-inference",
+    "openai-compat"
+  ],
+  "scripts": {
+    "test": "node --test --import ./test/no-network.ts 'test/*.test.ts'",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run typecheck && npm test",
+    "live": "node live/check.ts"
+  },
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
