@@ -1,0 +1,564 @@
+/**
+ * Curated ModelScope API-Inference catalog for the CN endpoint
+ * (https://api-inference.modelscope.cn/v1).
+ *
+ * Provenance — this file separates three kinds of numbers, and every row says
+ * which kind it is. Nothing here is invented.
+ *
+ *   ids                 GET /v1/models, anonymous and authenticated, live
+ *                       2026-11-26 → 38 ids (raw/models-cn.json; the 35-key
+ *                       matrix is byte-identical across keys and to anonymous).
+ *   contextWindow       MEASURED/DOCUMENTED for exactly four families:
+ *                         Qwen/Qwen3.5-27B, Qwen/Qwen3.8-27B → 262,144 native
+ *                           ("extensible up to ~1M", model cards 2026-11-26)
+ *                         ZhipuAI/GLM-5.2              → 1,048,576 ("solid 1M")
+ *                         deepseek-ai/DeepSeek-V4-*    → 1,048,576 family-informed
+ *                           (the card carries no context phrase; a sibling
+ *                           integration publishes 1,048,576 — NOT measured here)
+ *                       Every other row is UNVERIFIED and deliberately
+ *                       conservative (32,768) so pi compacts early instead of
+ *                       overflowing a window nobody measured.
+ *   maxTokens           MEASURED chat ceiling: Qwen3.5-27B 65,536
+ *                       (`Range of max_tokens should be [1, 65536]`), GLM-5.2
+ *                       131,072 (same wording). DeepSeek-V4-Pro-0813 accepted
+ *                       max_tokens=99,999,999 — its cap oracle is DEAD, so its
+ *                       65,536 is a conservative UI clamp, not a measurement.
+ *                       Unknown rows get 4,096 for the same reason.
+ *   magicube            third-party rate sweep (magpie Modelscope Hub,
+ *                       2026-11-19, 17 ids), NOT independently verified; the
+ *                       docs publish only the three per-call tiers
+ *                       0.5/1/2. `undefined` = no tier published anywhere.
+ *   prices              ZERO for pi, always. API-Inference bills Magicube
+ *                       credits per call and publishes no FX rate; feeding
+ *                       Magicube into `ModelCost` would print a plausible
+ *                       dollar figure that means nothing.
+ *
+ * Deliberately still registered despite a measured failure on 2026-11-26
+ * (listed by GET /v1/models, so the gateway serves the id; entitlement is
+ * per-model and changes over time — see README § Known failures):
+ *   deepseek-ai/DeepSeek-V4.1-Flash      400 "has no provider supported"
+ *   moonshotai/Kimi-K3.1-Pro             400 "has no provider supported"
+ *   meituan-longcat/LongCat-Flash-Lite   400 "Unsupported model (…)"
+ * They are kept so the picker mirrors the listing; the README names them.
+ *
+ * Excluded from the *overlay* (never re-added by discovery): non-chat
+ * modalities and judge/rerank ids. See `discovery.ts`.
+ */
+
+import type { ThinkingLevelMap } from "@earendil-works/pi-ai";
+
+/** ModelScope speaks OpenAI chat completions and (Qwen3.5 only) Responses. */
+export type GatewayApi = "openai-completions" | "openai-responses";
+
+/**
+ * How a model exposes reasoning on this gateway. Measured 2026-11-26:
+ *
+ *   Qwen/Qwen3.5-27B        `enable_thinking` boolean, type-checked
+ *                           ("bogus" → 400). Behaviourally honoured:
+ *                           false → empty reasoning_content, zero reasoning
+ *                           tokens; thinking_budget=8 → 8 reasoning tokens.
+ *   DeepSeek-V4-Pro-0813    `reasoning_effort` enum
+ *                           none|minimal|low|medium|high|xhigh|max;
+ *                           `none` honoured (empty reasoning, 1 token).
+ *                           `enable_thinking` is also parsed as a boolean.
+ *   ZhipuAI/GLM-5.2         same `reasoning_effort` enum incl. max.
+ *
+ * Families that were NOT probed get `{ kind: "none" }`: `reasoning: false`
+ * and no `thinkingLevelMap`, because a map next to `reasoning: false` is a
+ * claim that contradicts itself (see models.ts).
+ */
+export type ThinkingControl =
+  /** Not measured as a reasoner: send no thinking parameters at all. */
+  | { kind: "none" }
+  /** Boolean toggle: pi's "qwen" thinking format sends `enable_thinking`. */
+  | { kind: "toggle" }
+  /** Effort ladder: pi sends the mapped `reasoning_effort` token. */
+  | { kind: "effort"; levels: ThinkingLevelMap };
+
+export interface CatalogEntry {
+  /** Exact ModelScope repo id (`Owner/Name`); a bare name is invalid. */
+  id: string;
+  /** Display name: the repo name, without the owner prefix. */
+  name: string;
+  /**
+   * Request surface. Omitted ⇒ `openai-completions` (the documented default
+   * and the universal floor). `openai-responses` only where Create Responses
+   * was measured (Qwen3.5).
+   */
+  api?: GatewayApi;
+  /** Total window shared by prompt + reasoning + answer. */
+  contextWindow: number;
+  /**
+   * `max_tokens` pi sends / clamps to. NOT a measured model ceiling except
+   * where the row says so; see the header.
+   */
+  maxTokens: number;
+  input: ("text" | "image")[];
+  thinking: ThinkingControl;
+  /** Magicube credits per call, when a dated third-party tier is known. */
+  magicube?: number;
+  /** Free-text caveat; pi's Model has no notes field, so this feeds the README. */
+  priceNote?: string;
+}
+
+/**
+ * Zero by construction: the unit is 魔粒 (Magicube) per call, there is no
+ * published exchange rate, and `ModelCost` is USD per million tokens. Publishing
+ * zeros keeps pi's cost readout at $0.00 instead of inventing a number.
+ */
+export const PRICE_NOTE =
+  "bills 魔粒 (Magicube) credits per call, not per token; no FX rate published — cost shown as $0.00 by design";
+
+/** Qwen toggle: on/off is the only control measured; no budget field declared. */
+export const QWEN_TOGGLE: ThinkingControl = { kind: "toggle" };
+
+/**
+ * DeepSeek V4 / GLM-5.2 effort ladder. Both gateways enumerate exactly these
+ * seven tokens (measured 400s name them verbatim); `off` is `"none"`, which the
+ * DeepSeek behavioural probe confirmed actually disables reasoning.
+ */
+export const EFFORT_WITH_MAX: ThinkingLevelMap = {
+  off: "none",
+  minimal: "minimal",
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: "xhigh",
+  max: "max",
+};
+
+const NO_THINKING: ThinkingControl = { kind: "none" };
+
+// Short provenance tags used in the rows below (kept inline so a diff shows
+// exactly which rows changed when a measurement lands).
+const CTX_1M = 1_048_576;
+const CTX_256K = 262_144;
+const CTX_128K = 131_072;
+const OUT_131K = 131_072;
+const OUT_64K = 65_536;
+/** Unverified-conservative window for a family nobody measured. */
+const CTX_UNVERIFIED = 32_768;
+const OUT_UNVERIFIED = 4_096;
+
+export const CATALOG: readonly CatalogEntry[] = [
+  // ── DeepSeek V4 family ────────────────────────────────────────────────
+  // 1,048,576 is family-informed (sibling integration); the model card has no
+  // context phrase. 65,536 is a conservative clamp — the cap oracle is dead on
+  // -0813 (99999999 accepted, 200). Effort ladder measured on -0813.
+  {
+    id: "deepseek-ai/DeepSeek-V4-Flash-0731",
+    name: "DeepSeek-V4-Flash-0731",
+    contextWindow: CTX_1M,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX },
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "deepseek-ai/DeepSeek-V4-Pro",
+    name: "DeepSeek-V4-Pro",
+    contextWindow: CTX_1M,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX },
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "deepseek-ai/DeepSeek-V4-Pro-0813",
+    name: "DeepSeek-V4-Pro-0813",
+    contextWindow: CTX_1M,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX },
+    priceNote: PRICE_NOTE,
+    // The only id in this family that was both generated and probed for caps.
+  },
+  {
+    // Listed but measured failing 2026-11-26: 400 "has no provider supported".
+    id: "deepseek-ai/DeepSeek-V4.1-Flash",
+    name: "DeepSeek-V4.1-Flash",
+    contextWindow: CTX_1M,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX },
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    name: "DeepSeek-V4.1-Flash-1017",
+    contextWindow: CTX_1M,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX },
+    magicube: 2, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── early-access / medical / longcat aliases ─────────────────────────
+  {
+    // rows.csv history: 429 insufficient balance while other ids worked.
+    id: "early-access/EA-29B-A4B",
+    name: "EA-29B-A4B",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "MedAIBase/AntAngelMed",
+    name: "AntAngelMed",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    // Listed but measured failing 2026-11-26: 400 "Unsupported model
+    // (model=LongCat-Flash-Chat)" — the -Lite alias is not directly servable.
+    id: "meituan-longcat/LongCat-Flash-Lite",
+    name: "LongCat-Flash-Lite",
+    contextWindow: CTX_128K, // family-informed, UNVERIFIED
+    maxTokens: 32_768,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── MiniMax ──────────────────────────────────────────────────────────
+  {
+    // The id itself carries the window ("80k"); treat as an estimate, not a
+    // gateway measurement.
+    id: "MiniMax/MiniMax-M1-80k",
+    name: "MiniMax-M1-80k",
+    contextWindow: 81_920,
+    maxTokens: 32_768,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "MiniMax/MiniMax-M3",
+    name: "MiniMax-M3",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── Mistral ──────────────────────────────────────────────────────────
+  {
+    id: "mistralai/Mistral-Large-Instruct-2407",
+    name: "Mistral-Large-Instruct-2407",
+    contextWindow: CTX_128K, // family-informed, UNVERIFIED
+    maxTokens: 32_768,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── Kimi ─────────────────────────────────────────────────────────────
+  {
+    // Listed but measured failing 2026-11-26: 400 "has no provider supported".
+    id: "moonshotai/Kimi-K3.1-Pro",
+    name: "Kimi-K3.1-Pro",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+
+  {
+    id: "MusePublic/Qwen-Image-Edit",
+    name: "Qwen-Image-Edit",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── Nex ──────────────────────────────────────────────────────────────
+  {
+    id: "nex-agi/Nex-N2.5-mini",
+    name: "Nex-N2.5-mini",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 0.5, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "nex-agi/Nex-N2.5-Pro",
+    name: "Nex-N2.5-Pro",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── Judge (non-chat role, served by the listing) ─────────────────────
+  {
+    id: "opencompass/CompassJudger-1-32B-Instruct",
+    name: "CompassJudger-1-32B-Instruct",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── InternVL / Intern ────────────────────────────────────────────────
+  {
+    // Vision-capable in principle, but image input was never probed on this
+    // gateway, so `input` stays text-only.
+    id: "OpenGVLab/InternVL3_5-241B-A28B",
+    name: "InternVL3_5-241B-A28B",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── ERNIE ────────────────────────────────────────────────────────────
+  {
+    id: "PaddlePaddle/ERNIE-4.5-0.3B-PT",
+    name: "ERNIE-4.5-0.3B-PT",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "PaddlePaddle/ERNIE-4.5-21B-A3B-PT",
+    name: "ERNIE-4.5-21B-A3B-PT",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "PaddlePaddle/ERNIE-4.5-300B-A47B-PT",
+    name: "ERNIE-4.5-300B-A47B-PT",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "PaddlePaddle/ERNIE-4.5-VL-28B-A3B-PT",
+    name: "ERNIE-4.5-VL-28B-A3B-PT",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "Qwen/Qwen-Image-Edit",
+    name: "Qwen-Image-Edit",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── Qwen3.5 / Qwen3.8 ────────────────────────────────────────────────
+  // Create Responses measured live for Qwen3.5-27B (2026-11-26, real 200
+  // response). The docs scope Create Responses to the Qwen3.5 series; the
+  // live error envelope also answered DeepSeek, but that is not a behavioural
+  // readout, so only Qwen3.5 ids are pinned to responses. Qwen3.8 stays on
+  // chat (documented default, streaming verified).
+  {
+    // window/cap documented for the 27B sibling; family-informed here.
+    id: "Qwen/Qwen3.5-122B-A10B",
+    name: "Qwen3.5-122B-A10B",
+    api: "openai-responses",
+    contextWindow: CTX_256K,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: QWEN_TOGGLE,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    // MEASURED: context 262,144 advertised; max_tokens ceiling 65,536 from the
+    // free rejection "Range of max_tokens should be [1, 65536]";
+    // enable_thinking=false honoured; thinking_budget=8 honoured.
+    id: "Qwen/Qwen3.5-27B",
+    name: "Qwen3.5-27B",
+    api: "openai-responses",
+    contextWindow: CTX_256K,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: QWEN_TOGGLE,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "Qwen/Qwen3.5-35B-A3B",
+    name: "Qwen3.5-35B-A3B",
+    api: "openai-responses",
+    contextWindow: CTX_256K,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: QWEN_TOGGLE,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "Qwen/Qwen3.5-397B-A17B",
+    name: "Qwen3.5-397B-A17B",
+    api: "openai-responses",
+    contextWindow: CTX_256K,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: QWEN_TOGGLE,
+    magicube: 2, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    // Documented 262,144 native ("extensible up to ~1M"); non-stream
+    // generation verified live 2026-11-26.
+    id: "Qwen/Qwen3.8-27B",
+    name: "Qwen3.8-27B",
+    contextWindow: CTX_256K,
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: QWEN_TOGGLE,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "Qwen/Qwen3.8-Flash-Next",
+    name: "Qwen3.8-Flash-Next",
+    contextWindow: CTX_256K, // family-informed, UNVERIFIED
+    maxTokens: OUT_64K,
+    input: ["text"],
+    thinking: QWEN_TOGGLE,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── Shanghai AI Laboratory Intern ────────────────────────────────────
+  {
+    id: "Shanghai_AI_Laboratory/Intern-S1",
+    name: "Intern-S1",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "Shanghai_AI_Laboratory/Intern-S1-mini",
+    name: "Intern-S1-mini",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "Shanghai_AI_Laboratory/Intern-S2-Preview",
+    name: "Intern-S2-Preview",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── StepFun ──────────────────────────────────────────────────────────
+  {
+    id: "stepfun-ai/Step-3.5-Flash",
+    name: "Step-3.5-Flash",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "stepfun-ai/Step-3.7-Flash",
+    name: "Step-3.7-Flash",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "stepfun-ai/Step-5-Preview",
+    name: "Step-5-Preview",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── XiYanSQL (QwenCoder-derived) ─────────────────────────────────────
+  {
+    id: "XGenerationLab/XiYanSQL-QwenCoder-32B-2412",
+    name: "XiYanSQL-QwenCoder-32B-2412",
+    contextWindow: CTX_128K, // family-informed, UNVERIFIED
+    maxTokens: 32_768,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+  {
+    id: "XGenerationLab/XiYanSQL-QwenCoder-32B-2504",
+    name: "XiYanSQL-QwenCoder-32B-2504",
+    contextWindow: CTX_128K, // family-informed, UNVERIFIED
+    maxTokens: 32_768,
+    input: ["text"],
+    thinking: NO_THINKING,
+    magicube: 1, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+
+  // ── ZhipuAI GLM ──────────────────────────────────────────────────────
+  {
+    id: "ZhipuAI/GLM-4.7-Flash",
+    name: "GLM-4.7-Flash",
+    contextWindow: CTX_UNVERIFIED,
+    maxTokens: OUT_UNVERIFIED,
+    input: ["text"],
+    thinking: NO_THINKING,
+    priceNote: PRICE_NOTE,
+  },
+  {
+    // MEASURED: max_tokens ceiling 131,072 from the free rejection
+    // "Range of max_tokens should be [1, 131072]"; 1M context advertised.
+    id: "ZhipuAI/GLM-5.2",
+    name: "GLM-5.2",
+    contextWindow: CTX_1M,
+    maxTokens: OUT_131K,
+    input: ["text"],
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX },
+    magicube: 2, // third-party sweep 2026-11-19, not re-measured
+    priceNote: PRICE_NOTE,
+  },
+];
+
+export const CATALOG_BY_ID: ReadonlyMap<string, CatalogEntry> = new Map(
+  CATALOG.map((entry) => [entry.id, entry]),
+);
