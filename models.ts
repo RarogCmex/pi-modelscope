@@ -139,47 +139,37 @@ export const QWEN_RESPONSES_EFFORT = {
 
 export type ModelScopeModel = Model<GatewayApi>;
 
-interface ChatThinking {
-  reasoning: boolean;
-  compat: OpenAICompletionsCompat;
-  thinkingLevelMap?: ModelScopeModel["thinkingLevelMap"];
-}
-
 /**
- * Per-family chat thinking wiring. Unmeasured families get no control at all:
- * `reasoning: false` with no map, so pi never claims a knob nobody probed.
+ * Translate a ThinkingControl into the pi-side fields shared by both surfaces.
+ * Single source of truth — the old `chatThinking` / `responsesThinkingLevelMap`
+ * switches were two views of the same mapping and drifted in lockstep.
  */
-function chatThinking(entry: CatalogEntry): ChatThinking {
+function thinkingFields(entry: CatalogEntry): {
+  reasoning: boolean;
+  chatCompat: Partial<OpenAICompletionsCompat>;
+  chatLevelMap?: ModelScopeModel["thinkingLevelMap"];
+  responsesLevelMap?: ModelScopeModel["thinkingLevelMap"];
+} {
   switch (entry.thinking.kind) {
     case "none":
-      return { reasoning: false, compat: { supportsReasoningEffort: false } };
+      return { reasoning: false, chatCompat: { supportsReasoningEffort: false } };
     case "toggle":
       // thinkingFormat "qwen" makes pi-ai emit exactly `enable_thinking: bool`.
       // supportsReasoningEffort stays false so no effort token is added: the
       // toggle is the only control measured for this family.
       return {
         reasoning: true,
-        compat: { thinkingFormat: "qwen", supportsReasoningEffort: false },
+        chatCompat: { thinkingFormat: "qwen", supportsReasoningEffort: false },
+        chatLevelMap: undefined,
+        responsesLevelMap: { ...QWEN_RESPONSES_EFFORT },
       };
     case "effort":
       return {
         reasoning: true,
-        compat: { supportsReasoningEffort: true },
-        thinkingLevelMap: entry.thinking.levels,
+        chatCompat: { supportsReasoningEffort: true },
+        chatLevelMap: entry.thinking.levels,
+        responsesLevelMap: entry.thinking.levels,
       };
-  }
-}
-
-function responsesThinkingLevelMap(
-  entry: CatalogEntry,
-): ModelScopeModel["thinkingLevelMap"] | undefined {
-  switch (entry.thinking.kind) {
-    case "none":
-      return undefined;
-    case "toggle":
-      return { ...QWEN_RESPONSES_EFFORT };
-    case "effort":
-      return entry.thinking.levels;
   }
 }
 
@@ -188,48 +178,47 @@ function resolveApi(entry: CatalogEntry, surface: Surface): GatewayApi {
   return entry.api ?? "openai-completions";
 }
 
+/** Fields identical on both surfaces; kept in one place so they cannot drift. */
+function sharedFields(entry: CatalogEntry, baseUrl: string) {
+  return {
+    id: entry.id,
+    name: entry.name,
+    provider: PROVIDER_ID,
+    baseUrl,
+    input: entry.input,
+    cost: { ...ZERO_COST },
+    contextWindow: entry.contextWindow,
+    maxTokens: entry.maxTokens,
+  };
+}
+
 export function entryToModel(
   entry: CatalogEntry,
   baseUrl: string,
   surface: Surface = "auto",
 ): ModelScopeModel {
   const api = resolveApi(entry, surface);
+  const shared = sharedFields(entry, baseUrl);
+  const fields = thinkingFields(entry);
 
   if (api === "openai-responses") {
-    const reasoning = entry.thinking.kind !== "none";
     const model: Model<"openai-responses"> = {
-      id: entry.id,
-      name: entry.name,
+      ...shared,
       api,
-      provider: PROVIDER_ID,
-      baseUrl,
-      reasoning,
-      input: entry.input,
-      cost: { ...ZERO_COST },
-      contextWindow: entry.contextWindow,
-      maxTokens: entry.maxTokens,
+      reasoning: fields.reasoning,
       compat: { ...RESPONSES_COMPAT },
     };
-    const map = responsesThinkingLevelMap(entry);
-    if (map) model.thinkingLevelMap = map;
+    if (fields.responsesLevelMap) model.thinkingLevelMap = fields.responsesLevelMap;
     return model;
   }
 
-  const { reasoning, compat, thinkingLevelMap } = chatThinking(entry);
   const model: Model<"openai-completions"> = {
-    id: entry.id,
-    name: entry.name,
+    ...shared,
     api: "openai-completions",
-    provider: PROVIDER_ID,
-    baseUrl,
-    reasoning,
-    input: entry.input,
-    cost: { ...ZERO_COST },
-    contextWindow: entry.contextWindow,
-    maxTokens: entry.maxTokens,
-    compat: { ...CHAT_COMPAT, ...compat },
+    reasoning: fields.reasoning,
+    compat: { ...CHAT_COMPAT, ...fields.chatCompat },
   };
-  if (thinkingLevelMap) model.thinkingLevelMap = thinkingLevelMap;
+  if (fields.chatLevelMap) model.thinkingLevelMap = fields.chatLevelMap;
   return model;
 }
 
@@ -252,25 +241,58 @@ export function modelName(id: string): string {
   return slash >= 0 ? id.slice(slash + 1) : id;
 }
 
+/**
+ * Single source of truth for family detection. Order matters: first match wins.
+ * `guessThinking`, `guessWindows`, `isResponsesFamily` and `guessApi` are all
+ * derived from this table so adding a family is one edit, not three.
+ */
+const FAMILIES = [
+  {
+    regex: /^Qwen3\.5-/i,
+    api: "openai-responses" as GatewayApi,
+    thinking: { kind: "toggle" } as ThinkingControl,
+    windows: { contextWindow: 262_144, maxTokens: 65_536 },
+  },
+  {
+    regex: /^Qwen3\.8/i,
+    api: "openai-completions" as GatewayApi,
+    thinking: { kind: "toggle" } as ThinkingControl,
+    windows: { contextWindow: 262_144, maxTokens: 65_536 },
+  },
+  {
+    regex: /^DeepSeek-V4/i,
+    api: "openai-completions" as GatewayApi,
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX } as ThinkingControl,
+    windows: { contextWindow: 1_048_576, maxTokens: 65_536 },
+  },
+  {
+    regex: /^GLM-5\.2/i,
+    api: "openai-completions" as GatewayApi,
+    thinking: { kind: "effort", levels: EFFORT_WITH_MAX } as ThinkingControl,
+    windows: { contextWindow: 1_048_576, maxTokens: 131_072 },
+  },
+] as const;
+
+function findFamily(id: string) {
+  const name = modelName(id);
+  return FAMILIES.find((f) => f.regex.test(name));
+}
+
 /** True for ids Create Responses serves (docs scope it to the Qwen3.5 series;
  *  measured live for Qwen3.5-27B). */
 export function isResponsesFamily(id: string): boolean {
-  return /^Qwen3\.5-/i.test(modelName(id));
+  return findFamily(id)?.api === "openai-responses";
 }
 
 export function guessApi(id: string, surface: Surface = "auto"): GatewayApi {
   if (surface === "openai-completions") return "openai-completions";
-  return isResponsesFamily(id) ? "openai-responses" : "openai-completions";
+  return findFamily(id)?.api ?? "openai-completions";
 }
 
 /** Family-guessed thinking for an id this build has never seen. Only families
  *  with a measured vocabulary get a control; everything else gets none. */
 export function guessThinking(id: string): ThinkingControl {
-  const name = modelName(id);
-  if (/^Qwen3\.(5|8)/i.test(name)) return { kind: "toggle" };
-  if (/^DeepSeek-V4/i.test(name)) return { kind: "effort", levels: EFFORT_WITH_MAX };
-  if (/^GLM-5\.2/i.test(name)) return { kind: "effort", levels: EFFORT_WITH_MAX };
-  return { kind: "none" };
+  return findFamily(id)?.thinking ?? { kind: "none" };
 }
 
 export function guessInput(): ("text" | "image")[] {
@@ -281,11 +303,7 @@ export function guessInput(): ("text" | "image")[] {
 /** Conservative windows for an unlisted id: sourced families inherit the
  *  catalog values, everything else stays small so compaction fires early. */
 export function guessWindows(id: string): { contextWindow: number; maxTokens: number } {
-  const name = modelName(id);
-  if (/^DeepSeek-V4/i.test(name)) return { contextWindow: 1_048_576, maxTokens: 65_536 };
-  if (/^GLM-5\.2/i.test(name)) return { contextWindow: 1_048_576, maxTokens: 131_072 };
-  if (/^Qwen3\.(5|8)/i.test(name)) return { contextWindow: 262_144, maxTokens: 65_536 };
-  return { ...UNKNOWN_MODEL_DEFAULTS };
+  return findFamily(id)?.windows ?? { ...UNKNOWN_MODEL_DEFAULTS };
 }
 
 export const UNKNOWN_MODEL_DEFAULTS = {
