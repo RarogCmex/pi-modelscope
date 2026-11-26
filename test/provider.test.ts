@@ -162,7 +162,8 @@ describe("buildModelScopeProvider", () => {
   test("serves the curated catalog synchronously on both surfaces", () => {
     const provider = buildModelScopeProvider(api);
     const models = provider.getModels();
-    assert.equal(models.length, 38);
+    // 38 in CATALOG, but 3 are pickerExclude (image/judge) — picker sees 35.
+    assert.equal(models.length, 35);
     const apis = new Set(models.map((m) => m.api));
     assert.deepEqual([...apis].sort(), ["openai-completions", "openai-responses"]);
   });

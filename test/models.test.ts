@@ -48,7 +48,7 @@ describe("currency / cost", () => {
 describe("catalog -> Model", () => {
   test("registers the live roster under modelscope on the injected base url", () => {
     const models = buildModels(DEFAULT_BASE_URL);
-    assert.equal(models.length, CATALOG.length);
+    assert.equal(models.length, CATALOG.filter((e) => !e.pickerExclude).length);
     for (const model of models) {
       assert.equal(model.provider, PROVIDER_ID);
       assert.equal(model.baseUrl, DEFAULT_BASE_URL);

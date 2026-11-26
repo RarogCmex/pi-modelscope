@@ -99,6 +99,19 @@ export interface CatalogEntry {
   magicube?: number;
   /** Free-text caveat; pi's Model has no notes field, so this feeds the README. */
   priceNote?: string;
+  /**
+   * When true the id stays in the curated baseline (listing parity — the
+   * `GET /v1/models` response still contains it) but is excluded from the
+   * picker that `buildModels` returns to pi. Used for non-chat modalities
+   * and judge/rerank ids that a coding agent cannot use.
+   */
+  pickerExclude?: true;
+  /**
+   * Whether Create Responses acceptance was behaviourally probed (true) or
+   * merely inferred from docs scope (false / absent). Only meaningful for
+   * ids with `api: "openai-responses"`.
+   */
+  responsesVerified?: boolean;
 }
 
 /**
@@ -274,6 +287,8 @@ export const CATALOG: readonly CatalogEntry[] = [
   },
 
   {
+    // Image-edit model — listed by GET /v1/models but not usable by a coding
+    // agent; kept in the baseline for listing parity, excluded from the picker.
     id: "MusePublic/Qwen-Image-Edit",
     name: "Qwen-Image-Edit",
     contextWindow: CTX_UNVERIFIED,
@@ -281,6 +296,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     input: ["text"],
     thinking: NO_THINKING,
     priceNote: PRICE_NOTE,
+    pickerExclude: true,
   },
 
   // ── Nex ──────────────────────────────────────────────────────────────
@@ -307,6 +323,8 @@ export const CATALOG: readonly CatalogEntry[] = [
 
   // ── Judge (non-chat role, served by the listing) ─────────────────────
   {
+    // Judge model — listed by GET /v1/models but not a chat model; kept in
+    // the baseline for listing parity, excluded from the picker.
     id: "opencompass/CompassJudger-1-32B-Instruct",
     name: "CompassJudger-1-32B-Instruct",
     contextWindow: CTX_UNVERIFIED,
@@ -315,6 +333,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     thinking: NO_THINKING,
     magicube: 1, // third-party sweep 2026-11-19, not re-measured
     priceNote: PRICE_NOTE,
+    pickerExclude: true,
   },
 
   // ── InternVL / Intern ────────────────────────────────────────────────
@@ -368,6 +387,8 @@ export const CATALOG: readonly CatalogEntry[] = [
     priceNote: PRICE_NOTE,
   },
   {
+    // Image-edit model — listed by GET /v1/models but not usable by a coding
+    // agent; kept in the baseline for listing parity, excluded from the picker.
     id: "Qwen/Qwen-Image-Edit",
     name: "Qwen-Image-Edit",
     contextWindow: CTX_UNVERIFIED,
@@ -375,6 +396,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     input: ["text"],
     thinking: NO_THINKING,
     priceNote: PRICE_NOTE,
+    pickerExclude: true,
   },
 
   // ── Qwen3.5 / Qwen3.8 ────────────────────────────────────────────────
@@ -384,7 +406,8 @@ export const CATALOG: readonly CatalogEntry[] = [
   // readout, so only Qwen3.5 ids are pinned to responses. Qwen3.8 stays on
   // chat (documented default, streaming verified).
   {
-    // window/cap documented for the 27B sibling; family-informed here.
+    // Responses surface: docs-inferred from the Qwen3.5 series scope, NOT
+    // behaviourally probed (only Qwen3.5-27B returned a real 200).
     id: "Qwen/Qwen3.5-122B-A10B",
     name: "Qwen3.5-122B-A10B",
     api: "openai-responses",
@@ -399,6 +422,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     // MEASURED: context 262,144 advertised; max_tokens ceiling 65,536 from the
     // free rejection "Range of max_tokens should be [1, 65536]";
     // enable_thinking=false honoured; thinking_budget=8 honoured.
+    // Responses surface: behaviourally probed — real 200 on 2026-11-26.
     id: "Qwen/Qwen3.5-27B",
     name: "Qwen3.5-27B",
     api: "openai-responses",
@@ -408,8 +432,11 @@ export const CATALOG: readonly CatalogEntry[] = [
     thinking: QWEN_TOGGLE,
     magicube: 1, // third-party sweep 2026-11-19, not re-measured
     priceNote: PRICE_NOTE,
+    responsesVerified: true,
   },
   {
+    // Responses surface: docs-inferred from the Qwen3.5 series scope, NOT
+    // behaviourally probed (only Qwen3.5-27B returned a real 200).
     id: "Qwen/Qwen3.5-35B-A3B",
     name: "Qwen3.5-35B-A3B",
     api: "openai-responses",
@@ -421,6 +448,8 @@ export const CATALOG: readonly CatalogEntry[] = [
     priceNote: PRICE_NOTE,
   },
   {
+    // Responses surface: docs-inferred from the Qwen3.5 series scope, NOT
+    // behaviourally probed (only Qwen3.5-27B returned a real 200).
     id: "Qwen/Qwen3.5-397B-A17B",
     name: "Qwen3.5-397B-A17B",
     api: "openai-responses",

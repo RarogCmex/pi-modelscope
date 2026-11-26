@@ -4,7 +4,8 @@ A provider plugin for [pi](https://github.com/earendil-works/pi)
 (`@earendil-works/pi-coding-agent`) targeting **ModelScope API-Inference**
 (`https://api-inference.modelscope.cn/v1`, international `.ai` optional). npm
 name: `@rarogcmex/pi-modelscope`. Registers the `modelscope` provider with the
-live 38-id roster, Magicube-credit pricing published as zero + a price note,
+live 38-id roster (35 in the picker; 3 listing-only ids are kept for listing
+parity but excluded from the agent — see the catalog table), Magicube-credit pricing published as zero + a price note,
 family-dependent thinking control, a mixed chat/responses surface map, `/login`
 support, an anonymous listing overlay, and a narrow auth/quota error layer.
 
@@ -41,7 +42,8 @@ then `npm run check` (typecheck + tests).
 authenticated response was byte-identical to the anonymous listing (38 ids,
 2026-11-26). The curated baseline mirrors that roster exactly; live discovery
 adds unknown ids on top, never re-emits known ones, and filters non-chat
-modalities.
+modalities. Three ids in the baseline are listing-only (†) — non-chat or
+judge/rerank — and excluded from the picker (35 ids visible to the agent).
 
 | Model id | Context | pi `max_tokens` | Surface | Thinking | 魔粒/call |
 |---|---:|---:|---|---|---:|
@@ -57,20 +59,20 @@ modalities.
 | `MiniMax/MiniMax-M3` | 32 768 | 4 096 | openai-completions | none | — |
 | `mistralai/Mistral-Large-Instruct-2407` | 131 072 | 32 768 | openai-completions | none | 1 |
 | `moonshotai/Kimi-K3.1-Pro` | 32 768 | 4 096 | openai-completions | none | — |
-| `MusePublic/Qwen-Image-Edit` | 32 768 | 4 096 | openai-completions | none | — |
+| `MusePublic/Qwen-Image-Edit` † | 32 768 | 4 096 | openai-completions | none | — |
 | `nex-agi/Nex-N2.5-mini` | 32 768 | 4 096 | openai-completions | none | 0.5 |
 | `nex-agi/Nex-N2.5-Pro` | 32 768 | 4 096 | openai-completions | none | 1 |
-| `opencompass/CompassJudger-1-32B-Instruct` | 32 768 | 4 096 | openai-completions | none | 1 |
+| `opencompass/CompassJudger-1-32B-Instruct` † | 32 768 | 4 096 | openai-completions | none | 1 |
 | `OpenGVLab/InternVL3_5-241B-A28B` | 32 768 | 4 096 | openai-completions | none | — |
 | `PaddlePaddle/ERNIE-4.5-0.3B-PT` | 32 768 | 4 096 | openai-completions | none | — |
 | `PaddlePaddle/ERNIE-4.5-21B-A3B-PT` | 32 768 | 4 096 | openai-completions | none | — |
 | `PaddlePaddle/ERNIE-4.5-300B-A47B-PT` | 32 768 | 4 096 | openai-completions | none | — |
 | `PaddlePaddle/ERNIE-4.5-VL-28B-A3B-PT` | 32 768 | 4 096 | openai-completions | none | — |
-| `Qwen/Qwen-Image-Edit` | 32 768 | 4 096 | openai-completions | none | — |
-| `Qwen/Qwen3.5-122B-A10B` | 262 144 | 65 536 | openai-responses | toggle (enable_thinking) | 1 |
+| `Qwen/Qwen-Image-Edit` † | 32 768 | 4 096 | openai-completions | none | — |
+| `Qwen/Qwen3.5-122B-A10B` ‡ | 262 144 | 65 536 | openai-responses | toggle (enable_thinking) | 1 |
 | `Qwen/Qwen3.5-27B` | 262 144 | 65 536 | openai-responses | toggle (enable_thinking) | 1 |
-| `Qwen/Qwen3.5-35B-A3B` | 262 144 | 65 536 | openai-responses | toggle (enable_thinking) | 1 |
-| `Qwen/Qwen3.5-397B-A17B` | 262 144 | 65 536 | openai-responses | toggle (enable_thinking) | 2 |
+| `Qwen/Qwen3.5-35B-A3B` ‡ | 262 144 | 65 536 | openai-responses | toggle (enable_thinking) | 1 |
+| `Qwen/Qwen3.5-397B-A17B` ‡ | 262 144 | 65 536 | openai-responses | toggle (enable_thinking) | 2 |
 | `Qwen/Qwen3.8-27B` | 262 144 | 65 536 | openai-completions | toggle (enable_thinking) | 1 |
 | `Qwen/Qwen3.8-Flash-Next` | 262 144 | 65 536 | openai-completions | toggle (enable_thinking) | 1 |
 | `Shanghai_AI_Laboratory/Intern-S1` | 32 768 | 4 096 | openai-completions | none | — |
@@ -98,6 +100,17 @@ modalities.
 - **Everything else** — **UNVERIFIED**, set to the conservative 32 768 / 4 096 so
   pi compacts early rather than overflowing a window nobody measured. This is a
   safety choice, not a claim about the model.
+
+**Table markers:**
+
+- **†** — listing-only: the id appears in `GET /v1/models` and stays in the
+  curated baseline for parity, but is excluded from the picker that pi's agent
+  sees (non-chat modality or judge/rerank role). The 38-id baseline yields a
+  35-id picker.
+- **‡** — Responses surface is docs-inferred, not behaviourally probed. The
+  docs scope Create Responses to the "Qwen3.5 series"; only
+  `Qwen/Qwen3.5-27B` returned a real 200 on `/responses` (2026-11-26). The
+  other three Qwen3.5 ids inherit the pin by family extrapolation.
 - **魔粒/call** — third-party rate sweep (magpie Modelscope Hub, 2026-11-19),
   **not independently verified**. `—` means no tier was published anywhere.
   The docs publish only the three classes 0.5 / 1 / 2 per call.

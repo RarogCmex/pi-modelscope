@@ -237,7 +237,11 @@ export function buildModels(
   baseUrl: string,
   surface: Surface = resolveSurface(),
 ): ModelScopeModel[] {
-  return CATALOG.map((entry) => entryToModel(entry, baseUrl, surface));
+  // Entries with `pickerExclude: true` (image/judge models) remain in CATALOG
+  // for listing parity but are filtered out of the picker the agent sees.
+  return CATALOG
+    .filter((entry) => !entry.pickerExclude)
+    .map((entry) => entryToModel(entry, baseUrl, surface));
 }
 
 // ── Overlay family heuristics ────────────────────────────────────────────
