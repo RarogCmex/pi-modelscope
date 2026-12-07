@@ -19,8 +19,8 @@ conservative — the plugin never invents one.
 
 ```
 pi install git:github.com/RarogCmex/pi-modelscope@main
-# local checkout:  pi install /path/to/pi-modelscope
-# one-shot:        pi -e /path/to/pi-modelscope/index.ts
+# local checkout:  pi install ./
+# one-shot:        pi -e ./index.ts
 /login modelscope                     # or export MODELSCOPE_API_KEY=ms-...
 pi --provider modelscope --model modelscope/Qwen/Qwen3.5-27B -p "hello"
 ```
