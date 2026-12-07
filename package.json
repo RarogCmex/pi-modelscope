@@ -1,6 +1,6 @@
 {
   "name": "@rarogcmex/pi-modelscope",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ModelScope API-Inference provider for pi — the live 38-id chat catalog, Magicube-credit pricing published as zero + priceNote, family-dependent thinking control (Qwen enable_thinking toggle, DeepSeek/GLM reasoning_effort), a mixed chat/responses surface map and a narrow auth/quota error layer.",
   "type": "module",
   "license": "MIT",
