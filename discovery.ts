@@ -3,9 +3,10 @@
  *
  * `GET /v1/models` is anonymous and unscoped: probed on 2026-11-26 with 35
  * distinct keys, every authenticated response was byte-identical to the
- * anonymous listing. So discovery needs no credential and must not be used as
- * a key oracle. It is also not an entitlement oracle: three listed ids answer
- * `400 "has no provider supported"` / `"Unsupported model"` (see README).
+ * anonymous listing (re-confirmed unscoped on 2026-12-16). So discovery needs
+ * no credential and must not be used as a key oracle. It is also not an
+ * entitlement oracle: several listed ids answer `400 "has no provider
+ * supported"` / `"Unsupported model"` (see README).
  *
  * The overlay is deliberately **additive** and **unknowns-only**: known ids
  * keep their curated windows/thinking/currency, and a failed or empty listing

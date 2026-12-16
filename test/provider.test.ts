@@ -162,8 +162,8 @@ describe("buildModelScopeProvider", () => {
   test("serves the curated catalog synchronously on both surfaces", () => {
     const provider = buildModelScopeProvider(api);
     const models = provider.getModels();
-    // 38 in CATALOG, but 3 are pickerExclude (image/judge) — picker sees 35.
-    assert.equal(models.length, 35);
+    // 43 in CATALOG, but 3 are pickerExclude (image/judge) — picker sees 40.
+    assert.equal(models.length, 40);
     const apis = new Set(models.map((m) => m.api));
     assert.deepEqual([...apis].sort(), ["openai-completions", "openai-responses"]);
   });
@@ -208,8 +208,8 @@ describe("buildModelScopeProvider", () => {
       streamSimple: unused.streamSimple,
     };
     const provider = buildModelScopeProvider({ "openai-completions": unused, "openai-responses": counting });
-    const model = provider.getModels().find((m) => m.api === "openai-responses")!;
-    assert.equal(model.id, "Qwen/Qwen3.5-122B-A10B");
+    const model = provider.getModels().find((m) => m.id === "Qwen/Qwen3.5-122B-A10B")!;
+    assert.equal(model.api, "openai-responses");
     assert.throws(
       () => provider.stream(model, normalizeContext({ messages: [] })),
       /responses/,

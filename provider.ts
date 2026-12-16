@@ -98,7 +98,7 @@ export interface ModelScopeApis {
 /**
  * Build the `modelscope` provider.
  *
- * `models` is the curated baseline (38 live ids), always present and never
+ * `models` is the curated baseline (43 live ids), always present and never
  * network-dependent. `fetchModels` layers the anonymous listing on top:
  * additive and unknowns-only, so a new id appears without an edit while a
  * failed listing degrades to the baseline.

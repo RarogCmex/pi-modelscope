@@ -89,14 +89,15 @@ describe("catalog -> Model", () => {
     }
   });
 
-  test("Qwen3.5 is routed to Responses by default, with the effort ladder as its vocabulary", () => {
-    const model = entryToModel(CATALOG_BY_ID.get("Qwen/Qwen3.5-27B")!, DEFAULT_BASE_URL);
-    assert.equal(model.api, "openai-responses");
-    assert.equal(model.reasoning, true);
-    assert.equal(model.thinkingLevelMap?.off, "none");
-    assert.equal(model.compat && "supportsReasoningEffort" in model.compat, false);
-    // Responses compat mirrors the chat pins.
-    assert.deepEqual({ ...model.compat }, { ...RESPONSES_COMPAT });
+  test("Qwen3.5 / 3.8 / 4 are routed to Responses by default, with the effort ladder as vocabulary", () => {
+    for (const id of ["Qwen/Qwen3.5-27B", "Qwen/Qwen3.8-27B", "Qwen/Qwen4-35B-A3B", "deepseek-ai/DeepSeek-V4-Pro-0813"]) {
+      const model = entryToModel(CATALOG_BY_ID.get(id)!, DEFAULT_BASE_URL);
+      assert.equal(model.api, "openai-responses", id);
+      assert.equal(model.reasoning, true, id);
+      assert.equal(model.thinkingLevelMap?.off, "none", id);
+      assert.equal(model.compat && "supportsReasoningEffort" in model.compat, false, id);
+      assert.deepEqual({ ...model.compat }, { ...RESPONSES_COMPAT }, id);
+    }
   });
 
   test("MODELSCOPE_SURFACE=chat forces the universal floor for every id", () => {
@@ -161,9 +162,16 @@ describe("unknown ids from discovery", () => {
   test("guess helpers agree with the conversion", () => {
     assert.equal(guessApi("Qwen/Qwen3.5-X"), "openai-responses");
     assert.equal(guessApi("Qwen/Qwen3.5-X", "openai-completions"), "openai-completions");
-    assert.equal(guessApi("deepseek-ai/DeepSeek-V4-X"), "openai-completions");
+    assert.equal(guessApi("deepseek-ai/DeepSeek-V4-X"), "openai-responses");
+    assert.equal(guessApi("deepseek-ai/DeepSeek-V4-X", "openai-completions"), "openai-completions");
     assert.deepEqual(guessThinking("Qwen/Qwen3.8-X"), { kind: "toggle" });
     assert.equal(guessWindows("Qwen/Qwen3.8-X").contextWindow, 262_144);
+    assert.equal(guessWindows("Qwen/Qwen3.8-X").maxTokens, 131_072);
+    assert.deepEqual(guessThinking("Qwen/Qwen4-Next"), { kind: "toggle" });
+    assert.equal(guessApi("Qwen/Qwen3.8-X"), "openai-responses");
+    assert.equal(guessApi("Qwen/Qwen4-Next"), "openai-responses");
+    assert.equal(guessApi("Qwen/Qwen4-Next", "openai-completions"), "openai-completions");
+    assert.equal(guessWindows("Qwen/Qwen4-Next").contextWindow, 1_048_576);
   });
 });
 

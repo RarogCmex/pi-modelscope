@@ -27,7 +27,7 @@ const payload = (...ids: string[]) => ({
 });
 
 describe("parseModelIds", () => {
-  test("reads the live 38-id listing verbatim", () => {
+  test("reads a listing payload verbatim", () => {
     const first = [
       "deepseek-ai/DeepSeek-V4-Flash-0731",
       "deepseek-ai/DeepSeek-V4-Pro",

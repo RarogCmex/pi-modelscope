@@ -11,8 +11,8 @@
  *     B. impossible-id oracle                400 "Invalid model id" proves the
  *                                            token was parsed; 401 proves it bad
  *     C. cap oracle                          max_tokens=99999999 → 400 naming
- *                                            the ceiling (Qwen3.5-27B 65536,
- *                                            GLM-5.2 131072)
+ *                                            the ceiling (Qwen3.8-27B 131072,
+ *                                            GLM-4.7-Flash 131072)
  *     D. garbage-key auth path               401, no generation
  *   PAID (--paid opt-in only): real inference on metered ids. Each call is
  *     itemized below with the catalog's dated third-party Magicube tier; the
@@ -269,8 +269,8 @@ async function main(): Promise<void> {
 
   // ── C. cap oracle (free rejections) ──────────────────────────────────
   for (const [id, expected] of [
-    ["Qwen/Qwen3.5-27B", 65_536],
-    ["ZhipuAI/GLM-5.2", 131_072],
+    ["Qwen/Qwen3.8-27B", 131_072],
+    ["ZhipuAI/GLM-4.7-Flash", 131_072],
   ] as const) {
     const { status, raw } = await postChat(
       { model: id, messages: [{ role: "user", content: "hi" }], max_tokens: 99_999_999, stream: false },
@@ -328,9 +328,9 @@ async function main(): Promise<void> {
       ].join("\n"),
     );
 
-    const qwenEntry = CATALOG_BY_ID.get("Qwen/Qwen3.5-27B")!;
+    const qwenEntry = CATALOG_BY_ID.get("Qwen/Qwen3.8-27B")!;
     const qwenTier = qwenEntry.magicube ?? 0;
-    const f = await runResponses(responsesModel("Qwen/Qwen3.5-27B"), {
+    const f = await runResponses(responsesModel("Qwen/Qwen3.8-27B"), {
       input: "Say OK",
       maxOutputTokens: 16,
       reasoning: "high",

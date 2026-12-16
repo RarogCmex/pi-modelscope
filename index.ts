@@ -1,7 +1,7 @@
 /**
  * ModelScope API-Inference provider for pi.
  *
- * Registers `modelscope` as a first-class pi-ai provider: the live 38-id
+ * Registers `modelscope` as a first-class pi-ai provider: the live 43-id
  * catalog from `GET /v1/models`, Magicube-credit pricing published as zero +
  * a price note, family-dependent thinking control (Qwen `enable_thinking`
  * toggle, DeepSeek/GLM `reasoning_effort`), a mixed chat/responses surface map
@@ -12,10 +12,11 @@
  * Surfaces, decided explicitly (docs + live probes 2026-11-26):
  *   - chat completions — universal floor, documented default, streaming
  *     verified (`chat.completion.chunk` with `delta.reasoning_content`);
- *   - Create Responses — pinned to the Qwen3.5 ids only, because the docs scope
- *     it to that series and a real response was measured for Qwen3.5-27B. The
- *     gateway also answered `/responses` on DeepSeek, but acceptance there was
- *     an error envelope, not a behavioural readout, so no non-Qwen id is moved;
+ *   - Create Responses — pinned to Qwen3.5 / Qwen3.8 / Qwen4. Measured 200s:
+ *     Qwen3.5-27B (2026-11-26; now no-provider), Qwen3.8-27B and Qwen4-35B-A3B
+ *     (2026-12-16), DeepSeek-V4-Pro-0813 and DeepSeek-V4.1-Flash-1017
+ *     (2026-12-16; the earlier "error envelope" was a string max_output_tokens).
+ *     Family siblings inherit the overlay guess; catalog pins stay per-row.
  *   - `/v1/messages` — exists (JSON 405 on GET) but is NOT registered: it
  *     ignores `max_tokens` (measured `0` → 272 output tokens), so no client can
  *     bound spend on it. `MODELSCOPE_SURFACE` does not expose it either.

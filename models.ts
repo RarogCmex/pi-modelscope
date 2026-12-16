@@ -56,9 +56,9 @@ const processEnv: EnvReader = (name) =>
   typeof process !== "undefined" ? process.env?.[name] : undefined;
 
 /**
- * Resolved surface selection. `auto` honours each entry's pin (Qwen3.5 →
- * Responses, everything else → chat); `openai-completions` is the documented
- * downgrade that forces the universal floor after a Responses quirk.
+ * Resolved surface selection. `auto` honours each entry's pin (Qwen3.5 / 3.8 /
+ * Qwen4 → Responses, everything else → chat); `openai-completions` is the
+ * documented downgrade that forces the universal floor after a Responses quirk.
  */
 export type Surface = "auto" | "openai-completions";
 
@@ -255,13 +255,19 @@ const FAMILIES = [
   },
   {
     regex: /^Qwen3\.8/i,
-    api: "openai-completions" as GatewayApi,
+    api: "openai-responses" as GatewayApi,
     thinking: { kind: "toggle" } as ThinkingControl,
-    windows: { contextWindow: 262_144, maxTokens: 65_536 },
+    windows: { contextWindow: 262_144, maxTokens: 131_072 },
+  },
+  {
+    regex: /^Qwen4-/i,
+    api: "openai-responses" as GatewayApi,
+    thinking: { kind: "toggle" } as ThinkingControl,
+    windows: { contextWindow: 1_048_576, maxTokens: 65_536 },
   },
   {
     regex: /^DeepSeek-V4/i,
-    api: "openai-completions" as GatewayApi,
+    api: "openai-responses" as GatewayApi,
     thinking: { kind: "effort", levels: EFFORT_WITH_MAX } as ThinkingControl,
     windows: { contextWindow: 1_048_576, maxTokens: 65_536 },
   },
@@ -278,8 +284,8 @@ function findFamily(id: string) {
   return FAMILIES.find((f) => f.regex.test(name));
 }
 
-/** True for ids Create Responses serves (docs scope it to the Qwen3.5 series;
- *  measured live for Qwen3.5-27B). */
+/** True for ids Create Responses serves (Qwen3.5 / 3.8 / 4 and DeepSeek V4
+ *  overlay). Catalog pins are per-row; only measured DeepSeek ids are moved. */
 export function isResponsesFamily(id: string): boolean {
   return findFamily(id)?.api === "openai-responses";
 }

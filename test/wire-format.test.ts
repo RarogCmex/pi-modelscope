@@ -247,8 +247,8 @@ describe("Create Responses surface (Qwen3.5)", () => {
 describe("catalog-wide chat audit", () => {
   test("every id produces a sendable body with the right model and no leaked level names", async () => {
     const models = buildModels(DEFAULT_BASE_URL, "openai-completions");
-    // 38 in CATALOG, but 3 are pickerExclude (image/judge) — picker sees 35.
-    assert.equal(models.length, 35);
+    // 43 in CATALOG, but 3 are pickerExclude (image/judge) — picker sees 40.
+    assert.equal(models.length, 40);
     for (const model of models) {
       for (const level of [undefined, "low", "high", "max"] as (ThinkingLevel | undefined)[]) {
         const body = await captureChat(model as Model<"openai-completions">, {
